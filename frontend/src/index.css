@@ -1,0 +1,240 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..800;1,14..32,300..700&family=JetBrains+Mono:wght@400;500&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --space-bg: #050810;
+    --deep-bg: #080d1a;
+    --card-bg: #0b1120;
+    --surface-bg: #111827;
+    --border-dim: #1e2d45;
+    --border-mid: #253352;
+    --border-bright: #374a6e;
+    --accent: #6366f1;
+    --accent-glow: rgba(99, 102, 241, 0.3);
+    --accent-purple: #a855f7;
+    --accent-cyan: #22d3ee;
+    --accent-emerald: #10b981;
+    --accent-yellow: #f59e0b;
+    --text-primary: #f0f4ff;
+    --text-secondary: #94a3b8;
+    --text-muted: #475569;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--space-bg);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--deep-bg);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-mid);
+    border-radius: 2px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-bright);
+  }
+
+  code, pre, kbd {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+}
+
+@layer components {
+  /* ── Inputs ─────────────────────────────────────────────────────────── */
+  .input {
+    @apply w-full rounded-lg px-3 py-2 text-sm text-white
+           focus:outline-none transition-all duration-200;
+    background: var(--card-bg);
+    border: 1px solid var(--border-dim);
+  }
+  .input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .label {
+    @apply block text-xs mb-1;
+    color: var(--text-secondary);
+  }
+
+  /* ── Cards ──────────────────────────────────────────────────────────── */
+  .card {
+    @apply rounded-2xl p-5 transition-all duration-200;
+    background: var(--card-bg);
+    border: 1px solid var(--border-dim);
+  }
+  .card:hover {
+    border-color: var(--border-bright);
+  }
+  .card-glow:hover {
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.12);
+    border-color: var(--accent);
+  }
+
+  /* ── Buttons ────────────────────────────────────────────────────────── */
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium
+           transition-all duration-200 disabled:opacity-40 whitespace-nowrap;
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #818cf8;
+    box-shadow: 0 0 16px var(--accent-glow);
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm
+           transition-all duration-200 disabled:opacity-40 whitespace-nowrap;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-dim);
+    background: transparent;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--card-bg);
+    border-color: var(--border-bright);
+    color: var(--text-primary);
+  }
+
+  /* ── Badges ─────────────────────────────────────────────────────────── */
+  .badge {
+    @apply inline-flex items-center px-2 py-0.5 rounded text-[10px]
+           font-semibold uppercase tracking-wider border;
+  }
+  .badge-gsoc  { @apply bg-blue-950/70 text-blue-300 border-blue-800/60; }
+  .badge-c4gt  { @apply bg-green-950/70 text-green-300 border-green-800/60; }
+  .badge-bsoc  { @apply bg-purple-950/70 text-purple-300 border-purple-800/60; }
+  .badge-esoc  { @apply bg-orange-950/70 text-orange-300 border-orange-800/60; }
+  .badge-lfx   { @apply bg-pink-950/70 text-pink-300 border-pink-800/60; }
+  .badge-outreachy { @apply bg-teal-950/70 text-teal-300 border-teal-800/60; }
+
+  /* ── Phase colors ────────────────────────────────────────────────────── */
+  .phase-blue     { background: rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.3); }
+  .phase-emerald  { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3); }
+  .phase-purple   { background: rgba(168,85,247,0.1); border-color: rgba(168,85,247,0.3); }
+  .phase-yellow   { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); }
+
+  /* ── Stats number glow ───────────────────────────────────────────────── */
+  .stat-num {
+    @apply text-2xl font-bold tabular-nums;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Dot grid bg ─────────────────────────────────────────────────────── */
+  .dot-grid {
+    background-image: radial-gradient(circle, rgba(99,102,241,0.08) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  /* ── Gradient text ──────────────────────────────────────────────────── */
+  .gradient-text {
+    background: linear-gradient(135deg, #818cf8 0%, #a78bfa 50%, #22d3ee 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .gradient-text-gold {
+    background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* ── Glow dividers ──────────────────────────────────────────────────── */
+  .glow-line {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  /* ── Sidebar nav active ──────────────────────────────────────────────── */
+  .nav-active {
+    background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(168,85,247,0.1));
+    border-left: 2px solid var(--accent);
+    color: #c7d2fe;
+  }
+
+  /* ── Progress bar ────────────────────────────────────────────────────── */
+  .progress-bar {
+    @apply h-1.5 rounded-full overflow-hidden;
+    background: var(--border-dim);
+  }
+  .progress-fill {
+    @apply h-full rounded-full transition-all duration-700;
+    background: linear-gradient(90deg, var(--accent), var(--accent-purple));
+  }
+
+  /* ── Tooltip-like labels ──────────────────────────────────────────────── */
+  .chip {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs
+           font-medium transition-colors;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-dim);
+    color: var(--text-secondary);
+  }
+  .chip:hover {
+    border-color: var(--border-bright);
+    color: var(--text-primary);
+  }
+
+  /* ── Animations ──────────────────────────────────────────────────────── */
+  @keyframes pulse-glow {
+    0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--accent-glow); }
+    50% { opacity: 0.7; box-shadow: 0 0 14px var(--accent-glow); }
+  }
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(-10px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes shimmer {
+    0%   { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  .animate-fade-up  { animation: fade-in-up 0.3s ease both; }
+  .animate-slide-in { animation: slide-in 0.3s ease both; }
+  .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--card-bg) 25%,
+      var(--surface-bg) 50%,
+      var(--card-bg) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 6px;
+  }
+
+  /* Stagger animation delays */
+  .stagger-1 { animation-delay: 0.05s; }
+  .stagger-2 { animation-delay: 0.1s; }
+  .stagger-3 { animation-delay: 0.15s; }
+  .stagger-4 { animation-delay: 0.2s; }
+}
+
