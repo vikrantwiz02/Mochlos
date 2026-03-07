@@ -303,11 +303,18 @@ export default function DashboardPage() {
   // ── Mutations ─────────────────────────────────────────────────────────────
   const profileMutation = useMutation({
     mutationFn: (programs: string[]) =>
-      api.patch("/api/accounts/profile/", { target_programs: programs }),
+      api.patch("/api/auth/profile/", { target_programs: programs }),
     onSuccess: (_data, programs) => {
       if (user) setUser({ ...(user as any), target_programs: programs });
       qc.invalidateQueries({ queryKey: ["recommendations"] });
       qc.invalidateQueries({ queryKey: ["selection-probability"] });
+      const label = programs.length
+        ? `Targeting: ${programs.map((p) => p.toUpperCase()).join(", ")}`
+        : "No programs targeted";
+      toast.success(label, { duration: 2500, icon: "🎯" });
+    },
+    onError: () => {
+      toast.error("Couldn't save targeting — please try again.");
     },
   });
 
