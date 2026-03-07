@@ -279,9 +279,22 @@ function IssueCard({ issue, rank }: { issue: Issue; rank: number }) {
                 </p>
                 {issue.labels?.length > 0 && (
                   <div className="flex gap-1 flex-wrap mt-2">
-                    {issue.labels.map((l: string) => (
-                      <span key={l} className="bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded text-[10px]">{l}</span>
-                    ))}
+                    {issue.labels
+                      .filter((l: string) => {
+                        // Strip old-year program markers (e.g. "GSoC'24", "gsoc-2024", "gsoc2024")
+                        const lower = l.toLowerCase();
+                        const CURRENT_YEAR  = new Date().getFullYear();
+                        const programYearRe = /^(gsoc|c4gt|bsoc|esoc|outreachy|lfx)['\-_]?(\d{2,4})$/;
+                        const m = lower.match(programYearRe);
+                        if (!m) return true; // keep non-program labels
+                        const y = parseInt(m[2]);
+                        // normalise 2-digit year
+                        const full = y < 100 ? 2000 + y : y;
+                        return full >= CURRENT_YEAR; // hide past-year labels
+                      })
+                      .map((l: string) => (
+                        <span key={l} className="bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded text-[10px]">{l}</span>
+                      ))}
                   </div>
                 )}
               </div>

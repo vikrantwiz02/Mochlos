@@ -1,5 +1,6 @@
 from django.db.models import Q, Avg
 from rest_framework import viewsets, status, views
+from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -8,7 +9,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 import threading
 from datetime import datetime
 
-from .models import Organization, Repository, Issue, UserJourney
+from .models import Organization, Repository, Issue, UserJourney, ProgramCalendar
 from .serializers import (
     OrganizationListSerializer,
     OrganizationDetailSerializer,
@@ -42,7 +43,7 @@ PROGRAM_META = {
     },
     "bsoc": {
         "code": "bsoc",
-        "label": "Bountiful Summer of Code",
+        "label": "Brave Summer of Code",
         "short": "BSoC",
         "description": "Community-driven open-source fellowship supporting contributors who want to make significant open-source contributions.",
         "stipend": "Varies by project",
@@ -341,12 +342,14 @@ def _build_roadmap(org: Organization, user_stacks: list[str]) -> list[dict]:
     primary_lang = (top_repos[0]["primary_language"] if top_repos else None) or "the project's language"
     main_repo = top_repos[0]["full_name"] if top_repos else f"{org.github_org}/main"
 
+    _mri_h = org.avg_mri_hours or 9999
+    _mri_key = "excellent" if _mri_h < 12 else "good" if _mri_h < 48 else "fair" if _mri_h < 72 else "poor"
     mri_label = {
         "excellent": "< 12h — mentors are very active",
         "good": "12–48h — responsive mentors",
         "fair": "1–3 days — decent response time",
         "poor": "3+ days — be patient",
-    }.get(org.mri_rating or "poor", "unknown")
+    }[_mri_key]
 
     roadmap = [
         {
@@ -731,15 +734,6 @@ class RecommendationsView(views.APIView):
 #  Selection Probability Engine  🎯
 # ─────────────────────────────────────────────────────────────────────────────
 
-PROGRAM_DEADLINES = {
-    "gsoc":      {"name": "Google Summer of Code",   "open": "2026-01-27", "close": "2026-04-08"},
-    "c4gt":      {"name": "Code for GovTech",        "open": "2026-03-01", "close": "2026-05-01"},
-    "bsoc":      {"name": "Brave Summer of Code",    "open": "2026-04-01", "close": "2026-06-01"},
-    "esoc":      {"name": "ESoC",                    "open": "2026-03-15", "close": "2026-05-15"},
-    "lfx":       {"name": "LFX Mentorship",          "open": "2026-01-15", "close": "2026-03-15"},
-    "outreachy": {"name": "Outreachy",               "open": "2026-01-10", "close": "2026-02-25"},
-}
-
 PHASE_PTS = {
     "explore":    5,
     "first_issue": 10,
@@ -829,29 +823,32 @@ class SelectionProbabilityView(views.APIView):
             actions.append({"action": f"Track {3 - len(journeys)} more orgs to widen your chances", "impact": "+6%", "priority": "medium"})
         actions.append({"action": "Engage in org community (Discord/mailing list)", "impact": "+3%", "priority": "low"})
 
-        # ─── Per-Program Deadline Countdown ──────────────────────────────────
+        # ─── Per-Program Deadline Countdown (live from ProgramCalendar DB) ──
         today = datetime.now().date()
-        show_programs = target_programs if target_programs else list(PROGRAM_DEADLINES.keys())[:4]
+
+        cal_qs = ProgramCalendar.objects.filter(active=True, apps_open__isnull=False, apps_close__isnull=False)
+        if target_programs:
+            cal_qs = cal_qs.filter(code__in=target_programs)
+        # No preference set → show 4 soonest upcoming/open deadlines
+        cal_entries = list(cal_qs.order_by("apps_close")[:20])
+        if not target_programs:
+            cal_entries = cal_entries[:4]
+
         timeline = []
-        for prog in show_programs:
-            meta = PROGRAM_DEADLINES.get(prog)
-            if not meta:
-                continue
-            close_dt = datetime.strptime(meta["close"], "%Y-%m-%d").date()
-            open_dt  = datetime.strptime(meta["open"],  "%Y-%m-%d").date()
-            days_to_close = (close_dt - today).days
-            days_to_open  = (open_dt  - today).days
-            if today <= open_dt:
+        for entry in cal_entries:
+            days_to_close = (entry.apps_close - today).days
+            days_to_open  = (entry.apps_open  - today).days
+            if today < entry.apps_open:
                 phase = "upcoming"
-            elif today <= close_dt:
+            elif today <= entry.apps_close:
                 phase = "open"
             else:
                 phase = "closed"
             timeline.append({
-                "code":          prog,
-                "name":          meta["name"],
-                "apps_open":     meta["open"],
-                "apps_close":    meta["close"],
+                "code":          entry.code,
+                "name":          entry.name,
+                "apps_open":     entry.apps_open.isoformat(),
+                "apps_close":    entry.apps_close.isoformat(),
                 "days_to_close": days_to_close,
                 "days_to_open":  days_to_open,
                 "phase":         phase,
@@ -874,4 +871,125 @@ class SelectionProbabilityView(views.APIView):
             "journeys_count":  len(journeys),
             "total_steps":     total_steps,
             "best_phase":      best_phase_name,
+        })
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Selection Readiness Checklist
+# GET /api/repo-intel/readiness/
+# Returns a simple pass/fail checklist + composite score so the dashboard can
+# show "Are you ready to apply?" at a glance.
+# ─────────────────────────────────────────────────────────────────────────────
+class ReadinessScoreView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.contribution.models import ContributionSession
+        from apps.proposal.models import Proposal
+
+        user = request.user
+        journeys = UserJourney.objects.filter(user=user)
+        sessions = ContributionSession.objects.filter(user=user)
+        proposals = Proposal.objects.filter(user=user)
+
+        # ── individual checks ────────────────────────────────────────────────
+        orgs_tracked = journeys.count()
+        pr_sessions   = sessions.filter(status__in=["pr_ready", "pr_merged"])
+        prs_merged    = sessions.filter(status="pr_merged").count()
+        issues_attempted = sessions.count()
+
+        best_proposal   = proposals.order_by("-similarity_score").first()
+        proposal_score  = best_proposal.similarity_score if best_proposal else 0
+        proposal_exists = best_proposal is not None
+
+        # mentor_contact: we use pr_url logged in any session as a proxy
+        mentor_contact = sessions.exclude(pr_url="").exists()
+
+        # profile completeness: has github_username + target_programs set
+        profile_ok = bool(user.github_username and user.target_programs)
+
+        checks = {
+            "orgs_tracked": {
+                "label": "Orgs tracked",
+                "value": orgs_tracked,
+                "target": 1,
+                "unit": "org",
+                "pass": orgs_tracked >= 1,
+                "tip": "Track at least 1 org from Discovery to get your roadmap.",
+            },
+            "issues_attempted": {
+                "label": "Issues worked on",
+                "value": issues_attempted,
+                "target": 3,
+                "unit": "issue",
+                "pass": issues_attempted >= 3,
+                "tip": "Start at least 3 issues to show consistent engagement.",
+            },
+            "pr_submitted": {
+                "label": "PR submitted",
+                "value": pr_sessions.count(),
+                "target": 1,
+                "unit": "PR",
+                "pass": pr_sessions.count() >= 1,
+                "tip": "Submit 1 PR (even a draft) — it signals seriousness to mentors.",
+            },
+            "pr_merged": {
+                "label": "PR merged",
+                "value": prs_merged,
+                "target": 1,
+                "unit": "merge",
+                "pass": prs_merged >= 1,
+                "tip": "A merged PR is the #1 selection signal. Prioritise finding small fixes.",
+            },
+            "proposal_drafted": {
+                "label": "Proposal drafted",
+                "value": 1 if proposal_exists else 0,
+                "target": 1,
+                "unit": "",
+                "pass": proposal_exists,
+                "tip": "Start your proposal early — most selected candidates draft 4+ weeks before deadline.",
+            },
+            "proposal_score": {
+                "label": "Proposal score vs winners",
+                "value": round(proposal_score),
+                "target": 70,
+                "unit": "%",
+                "pass": proposal_score >= 70,
+                "tip": "Use the Red-Team feature to push your proposal score above 70%.",
+            },
+            "mentor_contact": {
+                "label": "Mentor contacted",
+                "value": 1 if mentor_contact else 0,
+                "target": 1,
+                "unit": "",
+                "pass": mentor_contact,
+                "tip": "Log a PR URL in any contribution session — it proves real interaction.",
+            },
+            "profile_complete": {
+                "label": "Profile complete",
+                "value": 1 if profile_ok else 0,
+                "target": 1,
+                "unit": "",
+                "pass": profile_ok,
+                "tip": "Add your GitHub username and target programs in settings.",
+            },
+        }
+
+        passed  = sum(1 for c in checks.values() if c["pass"])
+        total   = len(checks)
+        score   = round(passed / total * 100)
+
+        # friendly tier label
+        if score >= 88:   tier, tier_color = "Ready to Apply",      "#10b981"
+        elif score >= 62: tier, tier_color = "Getting There",        "#f59e0b"
+        elif score >= 38: tier, tier_color = "Early Stage",          "#f97316"
+        else:             tier, tier_color = "Just Getting Started", "#ef4444"
+
+        return Response({
+            "score":      score,
+            "passed":     passed,
+            "total":      total,
+            "tier":       tier,
+            "tier_color": tier_color,
+            "checks":     checks,
         })

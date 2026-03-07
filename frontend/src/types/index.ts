@@ -14,6 +14,7 @@ export interface Organization {
   goldilocks_score: number;
   top_contributor_pct: number;
   last_synced_at: string | null;
+  tracker_count?: number;
   // detail only
   description?: string;
   homepage_url?: string;
@@ -55,8 +56,10 @@ export interface Issue {
   context_summary: string;
   relevant_files: string[];
   org_name: string;
+  org_id?: string;
   repo_full_name: string;
   github_created_at: string;
+  org_success_heatmap?: Record<string, number>;
 }
 
 export interface Proposal {
@@ -271,6 +274,52 @@ export interface ProgramTimeline {
   days_to_close: number;
   days_to_open: number;
   phase: "upcoming" | "open" | "closed";
+}
+
+// ─── Readiness Checklist ─────────────────────────────────────────────────────
+export interface ReadinessCheck {
+  label: string;
+  value: number;
+  target: number;
+  unit: string;
+  pass: boolean;
+  tip: string;
+}
+
+export interface ReadinessScore {
+  score: number;
+  passed: number;
+  total: number;
+  tier: string;
+  tier_color: string;
+  checks: Record<string, ReadinessCheck>;
+}
+
+// ─── Contribution Sessions ────────────────────────────────────────────────────
+export interface GitValidationRun {
+  id: string;
+  commit_message_check: "pass" | "fail";
+  lint_check: "pass" | "fail";
+  branch_name_check: "pass" | "fail";
+  commit_message: string;
+  branch_name: string;
+  lint_output: string;
+  overall: "pass" | "fail" | "warn";
+  created_at: string;
+}
+
+export interface ContributionSession {
+  id: string;
+  issue: string | null;
+  issue_title: string;
+  issue_url: string;
+  status: "exploring" | "coding" | "pr_ready" | "pr_merged" | "abandoned";
+  branch_name: string;
+  pr_url: string;
+  notes: string;
+  validation_runs: GitValidationRun[];
+  created_at: string;
+  updated_at: string;
 }
 
 export interface SelectionProbability {

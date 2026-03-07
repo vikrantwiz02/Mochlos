@@ -4,19 +4,20 @@ import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard, Search, GitPullRequest,
   FileText, MessageSquare, LogOut, Zap,
-  Route, Star, ChevronRight,
+  Route, Star, ChevronRight, CheckSquare,
 } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
 import { api } from "../../lib/apiClient";
 import clsx from "clsx";
 
 const NAV = [
-  { to: "/dashboard",      icon: LayoutDashboard, label: "Dashboard", color: "text-indigo-400"  },
-  { to: "/discovery",      icon: Search,           label: "Discovery", color: "text-blue-400"   },
+  { to: "/dashboard",      icon: LayoutDashboard, label: "Dashboard",  color: "text-indigo-400"  },
+  { to: "/discovery",      icon: Search,           label: "Discovery",  color: "text-blue-400"   },
   { to: "/roadmap",        icon: Route,            label: "My Roadmap", color: "text-purple-400" },
-  { to: "/issues",         icon: GitPullRequest,   label: "Issues",    color: "text-emerald-400" },
-  { to: "/proposals",      icon: FileText,         label: "Proposals", color: "text-yellow-400" },
-  { to: "/sentiment",      icon: MessageSquare,    label: "Sentiment", color: "text-pink-400"   },
+  { to: "/issues",         icon: GitPullRequest,   label: "Issues",     color: "text-emerald-400" },
+  { to: "/tracker",        icon: CheckSquare,      label: "Tracker",    color: "text-teal-400"   },
+  { to: "/proposals",      icon: FileText,         label: "Proposals",  color: "text-yellow-400" },
+  { to: "/sentiment",      icon: MessageSquare,    label: "Sentiment",  color: "text-pink-400"   },
 ];
 
 const PROGRAM_DOTS: Record<string, string> = {

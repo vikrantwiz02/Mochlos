@@ -20,6 +20,7 @@ const SentimentPage = lazy(() => import("./pages/SentimentPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const RoadmapPage = lazy(() => import("./pages/RoadmapPage"));
+const ContributionTrackerPage = lazy(() => import("./pages/ContributionTrackerPage"));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore();
@@ -52,6 +53,7 @@ export default function App() {
               <Route path="proposals/:proposalId" element={<ProposalEditorPage />} />
               <Route path="sentiment" element={<SentimentPage />} />
               <Route path="roadmap" element={<RoadmapPage />} />
+              <Route path="tracker" element={<ContributionTrackerPage />} />
             </Route>
           </Routes>
         </Suspense>

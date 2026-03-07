@@ -36,7 +36,8 @@ class ContributionSession(models.Model):
     def __str__(self):
         return f"{self.user.username} → {self.issue}"
 
-
+    class Meta:
+        ordering = ["-updated_at"]
 class GitValidationRun(models.Model):
     """Result of a git-flow validator CLI run uploaded by the user."""
     RESULT_CHOICES = [("pass", "Pass"), ("fail", "Fail"), ("warn", "Warning")]

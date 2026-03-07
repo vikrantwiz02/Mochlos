@@ -11,6 +11,7 @@ from .views import (
     UserJourneyView,
     RecommendationsView,
     SelectionProbabilityView,
+    ReadinessScoreView,
 )
 
 router = DefaultRouter()
@@ -30,4 +31,5 @@ urlpatterns = [
     path("journey/", UserJourneyView.as_view(), name="journey"),
     path("organizations/<uuid:org_id>/roadmap/", OrgRoadmapView.as_view(), name="org-roadmap"),
     path("selection-probability/", SelectionProbabilityView.as_view(), name="selection-probability"),
+    path("readiness/", ReadinessScoreView.as_view(), name="readiness-score"),
 ]

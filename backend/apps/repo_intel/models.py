@@ -116,6 +116,29 @@ class Issue(models.Model):
         return f"#{self.number} {self.title}"
 
 
+class ProgramCalendar(models.Model):
+    """
+    Stores application open/close dates for each program.
+    Updated by `python manage.py sync_program_calendar`.
+    Editable via Django Admin without code deployments.
+    """
+    code = models.CharField(max_length=30, unique=True)   # "gsoc", "c4gt", …
+    name = models.CharField(max_length=120)
+    year          = models.IntegerField(default=0)
+    apps_open     = models.DateField(null=True, blank=True)
+    apps_close    = models.DateField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+    source_url = models.URLField(blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["apps_close"]
+
+    def __str__(self):
+        return f"{self.code.upper()} {self.year} (closes {self.apps_close})"
+
+
 class UserJourney(models.Model):
     """
     Tracks a user's contribution journey towards a specific organization.

@@ -5,7 +5,7 @@ import { api } from "../lib/apiClient";
 import { useAuthStore } from "../store/authStore";
 import type {
   PlatformStats, RecommendedOrg, Issue, Proposal,
-  UserJourney, SelectionProbability,
+  UserJourney, SelectionProbability, ReadinessScore,
 } from "../types";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
 import {
@@ -216,6 +216,9 @@ function CountdownCard({ item }: { item: SelectionProbability["timeline"][0] }) 
             {item.days_to_open}
           </div>
           <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>days until open</div>
+          <div className="text-[10px] mt-1" style={{ color: "var(--text-muted)" }}>
+            closes {new Date(item.apps_close).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+          </div>
         </div>
       )}
     </div>
@@ -248,7 +251,7 @@ export default function DashboardPage() {
   const { user, setUser } = useAuthStore();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [showFactors, setShowFactors] = useState(false);
+  const [showFactors, setShowFactors] = useState(true);
   const targetPrograms: string[] = (user as any)?.target_programs ?? [];
 
   // ── Queries ──────────────────────────────────────────────────────────────
@@ -288,6 +291,12 @@ export default function DashboardPage() {
       api.get<{ results: Proposal[] }>("/api/proposal/proposals/", {
         params: { page_size: 3 },
       }).then((r) => r.data.results ?? []),
+  });
+
+  const { data: readiness } = useQuery<ReadinessScore>({
+    queryKey: ["readiness-score"],
+    queryFn: () => api.get<ReadinessScore>("/api/repo-intel/readiness/").then((r) => r.data),
+    refetchInterval: 120_000,
   });
 
   // ── Mutations ─────────────────────────────────────────────────────────────
@@ -584,6 +593,65 @@ export default function DashboardPage() {
 
         {/* ── Right 1/3 ── */}
         <div className="space-y-5">
+
+          {/* ── Selection Readiness Checklist ── */}
+          {readiness && (
+            <Section
+              title="Selection Readiness"
+              icon={<CheckCircle2 size={15} className="text-emerald-400" />}
+            >
+              {/* Score bar */}
+              <div className="flex items-center gap-3 mb-3">
+                <div className="flex-1">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-bold" style={{ color: readiness.tier_color }}>
+                      {readiness.tier}
+                    </span>
+                    <span className="text-xs font-bold tabular-nums" style={{ color: readiness.tier_color }}>
+                      {readiness.passed}/{readiness.total}
+                    </span>
+                  </div>
+                  <div className="progress-bar h-2 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-700"
+                      style={{
+                        width: `${readiness.score}%`,
+                        background: readiness.tier_color,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+              {/* Checklist */}
+              <div className="space-y-1.5">
+                {Object.entries(readiness.checks).map(([key, check]) => (
+                  <div key={key}
+                    className="flex items-start gap-2 rounded-lg p-2"
+                    style={{ background: "var(--card-bg)" }}
+                    title={check.tip}
+                  >
+                    {check.pass
+                      ? <CheckCircle2 size={13} className="text-emerald-400 shrink-0 mt-0.5" />
+                      : <AlertCircle  size={13} className="text-red-400 shrink-0 mt-0.5" />}
+                    <div className="flex-1 min-w-0 text-[11px]">
+                      <span className={check.pass ? "text-gray-300" : "text-gray-400"}>
+                        {check.label}
+                      </span>
+                      {!check.pass && check.target > 0 && (
+                        <span className="ml-1.5 tabular-nums" style={{ color: "var(--text-muted)" }}>
+                          {check.value}/{check.target}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <Link to="/tracker"
+                className="flex items-center justify-center gap-2 mt-3 text-xs text-indigo-400 hover:text-indigo-300 transition-colors">
+                Track Active Sessions <ChevronRight size={12} />
+              </Link>
+            </Section>
+          )}
 
           {/* Deadline Countdowns */}
           {probability && probability.timeline.length > 0 && (

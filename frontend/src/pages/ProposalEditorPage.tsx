@@ -80,14 +80,18 @@ export default function ProposalEditorPage() {
   const isAnalyzing = activeProposal?.status === "analyzing";
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="text-2xl font-bold text-white mb-6">
-        {isNew ? "New Proposal" : form.title || "Edit Proposal"}
-      </h1>
+    <div style={{ background: "var(--space-bg)", minHeight: "100vh" }}>
+      <div className="px-6 py-4" style={{ background: "var(--deep-bg)", borderBottom: "1px solid var(--border-dim)" }}>
+        <h1 className="text-xl font-bold text-white">
+          {isNew ? "New Proposal" : form.title || "Edit Proposal"}
+        </h1>
+      </div>
 
-      <div className="grid grid-cols-2 gap-6">
-        {/* Left: Editor */}
-        <div className="space-y-4">
+      <div className="p-6 max-w-6xl mx-auto">
+
+        <div className="grid grid-cols-2 gap-6">
+          {/* Left: Editor */}
+          <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Title</label>
@@ -122,8 +126,9 @@ export default function ProposalEditorPage() {
           <div
             {...getRootProps()}
             className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors ${
-              isDragActive ? "border-indigo-500 bg-indigo-900/20" : "border-gray-700 hover:border-gray-600"
+              isDragActive ? "border-indigo-500" : "border-gray-700 hover:border-gray-600"
             }`}
+            style={{ background: isDragActive ? "rgba(99,102,241,0.08)" : "var(--deep-bg)" }}
           >
             <input {...getInputProps()} />
             <UploadCloud size={20} className="mx-auto mb-2 text-gray-500" />
@@ -173,7 +178,8 @@ export default function ProposalEditorPage() {
             <GanttChartView gantt={activeProposal.gantt_chart_json} />
           )}
           {isAnalyzing && (
-            <div className="bg-gray-900 border border-indigo-800 rounded-xl p-6 text-center">
+            <div className="rounded-xl p-6 text-center"
+              style={{ background: "var(--card-bg)", border: "1px solid rgba(99,102,241,0.3)" }}>
               <LoadingSpinner size="sm" />
               <p className="text-sm text-gray-400 mt-3">AI is analyzing your proposal…</p>
             </div>
@@ -181,7 +187,8 @@ export default function ProposalEditorPage() {
 
           {/* Live markdown preview */}
           {form.raw_text && !activeProposal && (
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 max-h-96 overflow-y-auto">
+            <div className="rounded-xl p-5 max-h-96 overflow-y-auto"
+              style={{ background: "var(--card-bg)", border: "1px solid var(--border-dim)" }}>
               <h3 className="text-xs text-gray-500 uppercase mb-3">Preview</h3>
               <div className="prose prose-invert prose-sm max-w-none">
                 <ReactMarkdown>{form.raw_text}</ReactMarkdown>
@@ -190,6 +197,7 @@ export default function ProposalEditorPage() {
           )}
         </div>
       </div>
+    </div>
     </div>
   );
 }

@@ -10,6 +10,7 @@ Dynamically discovers current-year participating organizations from:
 NO hardcoded org list: everything is fetched live from GitHub's API.
 """
 import logging
+import threading
 import time
 from datetime import datetime
 from typing import Optional
@@ -17,6 +18,34 @@ import requests
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
+
+# ─── Thread-safe GitHub rate-limit gate ──────────────────────────────────────
+_gh_lock = threading.Lock()
+_gh_reset_at: float = 0.0        # unix timestamp when the window resets
+_gh_remaining: int = 5000        # remaining calls in current window
+
+
+def _gh_pre_check() -> None:
+    """Block the calling thread if we are near the rate limit floor."""
+    global _gh_remaining, _gh_reset_at
+    with _gh_lock:
+        if _gh_remaining <= 5 and _gh_reset_at > time.time():
+            wait = _gh_reset_at - time.time() + 2
+            logger.info(f"GitHub rate-limit gate: pausing {wait:.0f}s "
+                        f"(remaining={_gh_remaining})")
+            time.sleep(max(wait, 0))
+            _gh_remaining = 5000   # optimistic reset after waiting
+
+
+def _gh_update(headers: dict) -> None:
+    """Update the global rate-limit counters from a response header set."""
+    global _gh_remaining, _gh_reset_at
+    with _gh_lock:
+        try:
+            _gh_remaining = int(headers.get("X-RateLimit-Remaining", _gh_remaining))
+            _gh_reset_at = float(headers.get("X-RateLimit-Reset", _gh_reset_at))
+        except (TypeError, ValueError):
+            pass
 
 GITHUB_API = "https://api.github.com"
 CURRENT_YEAR = datetime.now().year
@@ -110,23 +139,27 @@ PERENNIAL_FALLBACK_ORGS = {
 }
 
 
-def _headers() -> dict:
-    token = getattr(settings, "GITHUB_TOKEN", "")
+def _headers(token: str = "") -> dict:
+    tok = token or getattr(settings, "GITHUB_TOKEN", "")
     h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-    if token:
-        h["Authorization"] = f"Bearer {token}"
+    if tok:
+        h["Authorization"] = f"Bearer {tok}"
     return h
 
 
-def _get(url: str, params: dict = None, retries: int = 3) -> Optional[dict]:
+def _get(url: str, params: dict = None, retries: int = 3,
+         token: str = "") -> Optional[dict]:
     for attempt in range(retries):
+        _gh_pre_check()          # wait if rate limit is nearly exhausted
         try:
-            r = requests.get(url, headers=_headers(), params=params, timeout=12)
+            r = requests.get(url, headers=_headers(token), params=params, timeout=12)
+            _gh_update(r.headers)   # keep counters fresh after every response
             if r.status_code == 403:
                 reset = int(r.headers.get("X-RateLimit-Reset", time.time() + 60))
                 wait = max(0, reset - int(time.time())) + 2
+                # Only sleep once per thread — the gate above covers concurrent threads
                 logger.warning(f"Rate limited, waiting {wait}s")
-                time.sleep(min(wait, 30))
+                time.sleep(min(wait, 60))
                 continue
             if r.status_code == 200:
                 return r.json()
