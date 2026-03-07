@@ -16,6 +16,7 @@ import {
   Crosshair, Flame, Trophy, ChevronDown, ChevronUp,
 } from "lucide-react";
 import clsx from "clsx";
+import toast from "react-hot-toast";
 
 // ─── Animated counter ────────────────────────────────────────────────────────
 function AnimatedNumber({ value, suffix = "" }: { value: number; suffix?: string }) {
@@ -319,19 +320,36 @@ export default function DashboardPage() {
 
   const syncMutation = useMutation({
     mutationFn: () => api.post("/api/repo-intel/admin/sync/", { all: true }),
-    onSuccess: () => {
+    onSuccess: (data: any) => {
+      toast.success(data?.message ?? "Sync started — stats will refresh in ~30s.", { duration: 5000 });
       qc.invalidateQueries({ queryKey: ["platform-stats"] });
       qc.invalidateQueries({ queryKey: ["recommendations"] });
+      // Re-fetch stats after background sync likely finishes
+      setTimeout(() => {
+        qc.invalidateQueries({ queryKey: ["platform-stats"] });
+        qc.invalidateQueries({ queryKey: ["recommendations"] });
+      }, 30000);
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error ?? "Sync failed. Check your GitHub token.");
     },
   });
 
   const discoverMutation = useMutation({
     mutationFn: () => api.post("/api/repo-intel/admin/discover/", { sync: true, sync_limit: 8 }),
-    onSuccess: () => {
+    onSuccess: (data: any) => {
+      toast.success(data?.message ?? "Discovery started — new orgs will appear in ~60s.", { duration: 6000 });
       setTimeout(() => {
         qc.invalidateQueries({ queryKey: ["platform-stats"] });
         qc.invalidateQueries({ queryKey: ["recommendations"] });
       }, 15000);
+      setTimeout(() => {
+        qc.invalidateQueries({ queryKey: ["platform-stats"] });
+        qc.invalidateQueries({ queryKey: ["recommendations"] });
+      }, 60000);
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error ?? "Discovery failed. Check your GitHub token.");
     },
   });
 
